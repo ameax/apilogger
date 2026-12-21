@@ -151,11 +151,9 @@ it('logs error responses', function () {
 it('logs exceptions', function () {
     $requestId = 'test-request-id';
     $request = new Request('GET', 'https://api.example.com/test');
-    $exception = new RequestException(
-        'Connection timeout',
-        $request,
-        null
-    );
+    // Two-argument form: valid on Guzzle 7 (message, request, ?response) and
+    // Guzzle 8 (message, request, int code).
+    $exception = new RequestException('Connection timeout', $request);
 
     $this->logger->shouldReceive('shouldLog')
         ->once()
@@ -243,11 +241,9 @@ it('handles exceptions with response', function () {
     $requestId = 'test-request-id';
     $request = new Request('GET', 'https://api.example.com/test');
     $response = new Response(404, [], '{"error":"Not Found"}');
-    $exception = new RequestException(
-        'Not Found',
-        $request,
-        $response
-    );
+    // RequestException::create() builds the response-aware exception on both
+    // Guzzle 7 and Guzzle 8 (a ClientException for a 404).
+    $exception = RequestException::create($request, $response);
 
     $this->logger->shouldReceive('shouldLog')
         ->once()

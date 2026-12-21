@@ -25,8 +25,9 @@ A powerful, flexible, and performant API request/response logging package for La
 
 ## Requirements
 
-- PHP 8.2 or higher
-- Laravel 11.x or 12.x
+- PHP 8.3 or higher
+- Laravel 12.x or 13.x
+- Guzzle 7.x or 8.x for outbound logging (Laravel 12 ships with Guzzle 7)
 
 ## Installation
 

@@ -345,6 +345,28 @@ $stack->push(Middleware::retry(function ($retries, Request $request, Response $r
 $client = new Client(['handler' => $stack]);
 ```
 
+### Built-in Retry
+
+`GuzzleHandlerStackFactory::create()` (and `createForService()` with a service config) can add a retry middleware:
+
+```php
+$stack = GuzzleHandlerStackFactory::create(null, null, [
+    'retry' => true,
+    'retry_max_attempts' => 3,
+    'retry_on_statuses' => [500, 502, 503, 504],
+    'retry_base_delay_ms' => 1000,
+    'retry_multiplier' => 2,
+]);
+```
+
+It retries:
+
+- responses with a status listed in `retry_on_statuses`, for every HTTP method;
+- connection failures (`ConnectException`, e.g. connection refused or DNS errors), for every HTTP method;
+- **timeouts on Guzzle 8** (`ConnectTimeoutException`, `NetworkTimeoutException`, `ResponseTimeoutException`) only for the safe methods `GET`, `HEAD` and `OPTIONS` (`GuzzleHandlerStackFactory::TIMEOUT_RETRY_METHODS`). A timed-out `POST`, `PATCH`, `PUT` or `DELETE` is not retried, because the server may already have processed it.
+
+On **Guzzle 7** every cURL timeout (connect and response) is reported as a plain `ConnectException`, so it cannot be told apart from a refused connection and is retried for every method, as in earlier releases. Use Guzzle 8 to get the safe-method rule for timeouts.
+
 ### Analyzing Retry Patterns
 
 ```php
