@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace Ameax\ApiLogger\Outbound;
 
+use Ameax\ApiLogger\Contracts\OutboundLoggerInterface;
 use Ameax\ApiLogger\Support\CorrelationIdManager;
+use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Middleware;
 use Illuminate\Support\Facades\App;
+use Psr\Http\Message\RequestInterface;
 
 class GuzzleHandlerStackFactory
 {
@@ -33,7 +36,7 @@ class GuzzleHandlerStackFactory
         }
 
         // Get the outbound logger
-        $logger = App::make(\Ameax\ApiLogger\Contracts\OutboundLoggerInterface::class);
+        $logger = App::make(OutboundLoggerInterface::class);
 
         // Create correlation ID manager if enabled
         $correlationIdManager = null;
@@ -90,6 +93,24 @@ class GuzzleHandlerStackFactory
     }
 
     /**
+     * HTTP methods that may be retried after a transport timeout.
+     *
+     * Only safe methods (RFC 9110 section 9.2.1): a timed-out request may already
+     * have reached the server, so repeating a POST or PATCH could apply it twice.
+     */
+    public const TIMEOUT_RETRY_METHODS = ['GET', 'HEAD', 'OPTIONS'];
+
+    /**
+     * Timeout exceptions introduced in Guzzle 8. They do not exist in Guzzle 7,
+     * so they are referenced by name to keep this class loadable on both majors.
+     */
+    private const GUZZLE_TIMEOUT_EXCEPTIONS = [
+        'GuzzleHttp\Exception\ConnectTimeoutException',
+        'GuzzleHttp\Exception\NetworkTimeoutException',
+        'GuzzleHttp\Exception\ResponseTimeoutException',
+    ];
+
+    /**
      * Create retry decider function.
      */
     private static function createRetryDecider(array $config): callable
@@ -108,8 +129,15 @@ class GuzzleHandlerStackFactory
                 return false;
             }
 
-            // Retry on connection exceptions
-            if ($exception instanceof \GuzzleHttp\Exception\ConnectException) {
+            // Guzzle 8: retry connect and response timeouts for safe methods only
+            if (self::isGuzzleTimeout($exception)) {
+                return $request instanceof RequestInterface
+                    && in_array(strtoupper($request->getMethod()), self::TIMEOUT_RETRY_METHODS, true);
+            }
+
+            // Retry on connection exceptions. On Guzzle 7 this also covers every
+            // cURL timeout (connect and response), for any HTTP method.
+            if ($exception instanceof ConnectException) {
                 return true;
             }
 
@@ -120,6 +148,24 @@ class GuzzleHandlerStackFactory
 
             return false;
         };
+    }
+
+    /**
+     * Whether the exception is one of Guzzle 8's transport timeout exceptions.
+     */
+    private static function isGuzzleTimeout(mixed $exception): bool
+    {
+        if (! $exception instanceof \Throwable) {
+            return false;
+        }
+
+        foreach (self::GUZZLE_TIMEOUT_EXCEPTIONS as $class) {
+            if (is_a($exception, $class)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
