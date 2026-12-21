@@ -2,6 +2,16 @@
 
 All notable changes to `apilogger` will be documented in this file.
 
+## Unreleased
+
+### Added
+- Support for Guzzle 8 (`guzzlehttp/guzzle ^7.0 || ^8.0`)
+
+### Changed
+- Built-in retry (`retry => true`): on Guzzle 8, connect and response timeouts are retried only for `GET`, `HEAD` and `OPTIONS`; on Guzzle 7 timeouts keep being retried for every method
+- CI tests Laravel 12 (Guzzle 7) and Laravel 13 (Guzzle 7 and 8); Laravel 11 is no longer supported
+- `php-http/discovery` and `php-http/httplug` are listed as suggestions; `Psr18LoggerMiddleware` needs them
+
 ## [2.0.0] - 2025-09-25
 
 ### Added
