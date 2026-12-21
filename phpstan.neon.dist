@@ -14,3 +14,10 @@ parameters:
         -
             message: "#Called 'env' outside of the config directory#"
             path: config/apilogger.php
+        # Psr18LoggerMiddleware keeps implementing the deprecated HTTPlug HttpClient
+        # interface on purpose, so HTTPlug clients (e.g. Typesense) can still receive
+        # it until they move to PSR-18. Remove together with the interface.
+        -
+            identifier: class.implementsDeprecatedInterface
+            path: src/Outbound/Psr18LoggerMiddleware.php
+            count: 1
